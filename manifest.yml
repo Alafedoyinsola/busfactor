@@ -1,0 +1,139 @@
+modules:
+  # The risk heatmap: a tab inside every Jira project.
+  jira:projectPage:
+    - key: busfactor-project-page
+      resource: main
+      resolver:
+        function: resolver
+      title: Bus Factor
+
+  # Rovo agent that explains knowledge risk and (later) runs handover interviews.
+  rovo:agent:
+    - key: busfactor-agent
+      name: Bus Factor
+      description: Finds knowledge silos in your Jira projects and helps you plan handovers before an expert leaves.
+      prompt: resource:agent-prompt;prompt.txt
+      conversationStarters:
+        - Where is our knowledge most at risk in this project?
+        - Who are our single points of failure?
+        - Interview me to hand over an area I'm the only expert in
+        - What happens if our top expert goes on leave tomorrow?
+      actions:
+        - get-bus-factor-report
+        - get-handover-context
+        - create-handover-plan
+
+  action:
+    - key: get-bus-factor-report
+      name: Get bus factor report
+      function: agent-report
+      actionVerb: GET
+      description: >-
+        Get the bus factor (knowledge risk) report for a Jira project: areas that depend on one
+        person, their experts with example issues, who is away, and a suggested backup.
+      inputs:
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: The Jira project key to analyse, for example "PAY". Leave empty to use the project the user is currently viewing.
+
+    - key: get-handover-context
+      name: Get handover context
+      function: handover-context
+      actionVerb: GET
+      description: >-
+        For one knowledge area, get the expert, the suggested backup and the expert's recent issues
+        (summaries and descriptions). Use before interviewing an expert for a handover.
+      inputs:
+        area:
+          title: Knowledge area
+          type: string
+          required: true
+          description: The knowledge area to hand over, as shown in the report, for example "Payments" or "Auth SSO".
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: The Jira project key. Leave empty to use the project the user is viewing.
+
+    - key: create-handover-plan
+      name: Create handover plan
+      function: handover-plan
+      actionVerb: CREATE
+      description: >-
+        Create a handover epic in Jira holding the interview write-up, with follow-up tasks
+        assigned to the backup person. Only use after the user has confirmed the notes and tasks.
+      inputs:
+        area:
+          title: Knowledge area
+          type: string
+          required: true
+          description: The knowledge area being handed over, for example "Payments".
+        handoverNotes:
+          title: Handover notes
+          type: string
+          required: true
+          description: The handover write-up in Markdown, with sections such as Overview, How it works, Gotchas, Key contacts and Open questions.
+        tasks:
+          title: Handover tasks
+          type: string
+          required: true
+          description: Follow-up tasks for the backup, one per line, for example "Pair with Emma on the next refunds bug".
+        assigneeName:
+          title: Assignee name
+          type: string
+          required: false
+          description: Full name of the person the user chose to take over, for example "Max Taylor". Leave empty to use the suggested backup.
+        projectKey:
+          title: Project key
+          type: string
+          required: false
+          description: The Jira project key. Leave empty to use the project the user is viewing.
+
+  # Refresh every project's report once a day so the page opens instantly.
+  scheduledTrigger:
+    - key: busfactor-nightly-scan
+      function: nightly-scan
+      interval: day
+
+  function:
+    - key: resolver
+      handler: index.handler
+    - key: agent-report
+      handler: index.agentReport
+    - key: handover-context
+      handler: index.getHandoverContext
+    - key: handover-plan
+      handler: index.createHandoverPlan
+    - key: nightly-scan
+      handler: index.nightlyScan
+      timeoutSeconds: 900
+
+resources:
+  - key: main
+    path: static/heatmap/build
+  - key: agent-prompt
+    path: resources/agent
+
+permissions:
+  scopes:
+    - read:jira-work # search issues, list projects, check the user's project permissions
+    - write:jira-work # create handover tasks; dev-only demo seeding (create, transition, delete)
+    - read:jira-user # find assignable people (demo seeding, handover task assignees)
+    - storage:app # cache reports and the "away" list in Forge storage
+    # Teamwork Graph (read-only, optional enrichment): an expert's Confluence pages.
+    - read:graph:user:atlassian # the query starts from a user
+    - read:graph:page:confluence # Confluence pages they worked on
+    - read:graph:issue:jira # the same query also returns Jira work items
+
+app:
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/dac1fc70-f6f3-4a4f-8f65-eb78b3dd7f7e
+  # NOTE (Dec 2026): Teamwork Graph returns Confluence pages only when the app is also
+  # installed in Confluence (`forge install -p Confluence`). A formal `compatibility:` block
+  # (jira required, confluence optional) left the Confluence connection inactive on our demo
+  # site, so it's omitted for now. Revisit before a Marketplace listing.

@@ -1,0 +1,25 @@
+{
+  "name": "busfactor",
+  "version": "0.1.0",
+  "description": "Find knowledge silos in Jira before an expert leaves. Codegeist 2026 entry.",
+  "main": "index.js",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "test": "node --no-warnings --test test/scoring.test.mjs test/scenario.test.mjs test/handover.test.mjs test/graph.test.mjs",
+    "build:ui": "npm --prefix static/heatmap run build",
+    "lint": "forge lint"
+  },
+  "devDependencies": {
+    "eslint": "^8.56.0",
+    "eslint-plugin-react-hooks": "^4.6.0"
+  },
+  "dependencies": {
+    "@forge/api": "^8.5.1",
+    "@forge/kvs": "^2.1.3",
+    "@forge/resolver": "^2.0.2"
+  }
+}
+
+
+
