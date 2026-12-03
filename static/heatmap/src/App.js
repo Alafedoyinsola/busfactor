@@ -84,11 +84,12 @@ function Stat({ value, label, tone }) {
 }
 
 /**
- * Development-only panel for loading/removing the demo story. The backend enforces the
- * environment and admin checks; this component only hides the buttons when not allowed.
- * Removal is a two-click action because it deletes issues.
+ * Admin panel for loading/removing the built-in sample data. The backend enforces the admin
+ * check; this component only hides the buttons from others. Shown when the project is empty
+ * (to load) or already contains sample data (to remove). Removal takes two clicks because it
+ * deletes issues.
  */
-function DemoTools({ onReport, onError }) {
+function DemoTools({ hasSample, onReport, onError }) {
   const [busy, setBusy] = useState(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [message, setMessage] = useState(null);
@@ -110,10 +111,10 @@ function DemoTools({ onReport, onError }) {
       if (report) onReport(report);
       setMessage(
         action === 'seedDemo'
-          ? `${created ? `Created ${created} demo issues` : 'Demo issues already existed; statuses updated'}${
+          ? `${created ? `Loaded ${created} sample issues` : 'Sample issues already existed; statuses updated'}${
               skipped ? ` (${skipped} could not change status)` : ''
             }.`
-          : `Deleted ${result.deleted} demo issues.`
+          : `Removed ${result.deleted} sample issues.`
       );
     } catch (e) {
       onError(friendlyError(e));
@@ -124,19 +125,27 @@ function DemoTools({ onReport, onError }) {
   }
 
   return (
-    <section className="demo-tools" aria-label="Demo data (development only)">
-      <span className="pill pill--dev">Dev only</span>
-      <span className="muted small">Load the "Tally" payments-team story to demo Bus Factor.</span>
-      <button className="button small" disabled={Boolean(busy)} onClick={() => run('seedDemo')}>
-        {busy === 'seedDemo' ? 'Creating issues…' : 'Load demo story'}
-      </button>
-      <button
-        className="button button--subtle small"
-        disabled={Boolean(busy)}
-        onClick={() => (confirmRemove ? run('removeDemo') : setConfirmRemove(true))}
-      >
-        {busy === 'removeDemo' ? 'Deleting…' : confirmRemove ? 'Click again to delete demo issues' : 'Remove demo data'}
-      </button>
+    <section className="demo-tools" aria-label="Sample data">
+      <span className="pill pill--dev">Sample data</span>
+      <span className="muted small">
+        {hasSample
+          ? 'This project contains Bus Factor sample data (the "Tally" payments team).'
+          : 'Try Bus Factor with sample data: 51 unassigned issues for a fictional payments team. Nobody is notified. Best in a test project.'}
+      </span>
+      {!hasSample && (
+        <button className="button small" disabled={Boolean(busy)} onClick={() => run('seedDemo')}>
+          {busy === 'seedDemo' ? 'Creating issues…' : 'Load sample data'}
+        </button>
+      )}
+      {hasSample && (
+        <button
+          className="button button--subtle small"
+          disabled={Boolean(busy)}
+          onClick={() => (confirmRemove ? run('removeDemo') : setConfirmRemove(true))}
+        >
+          {busy === 'removeDemo' ? 'Deleting…' : confirmRemove ? 'Click again to delete the sample issues' : 'Remove sample data'}
+        </button>
+      )}
       {message && <span className="small">{message}</span>}
     </section>
   );
@@ -290,8 +299,13 @@ function App() {
     );
   }
 
-  const demoTools = report && report.demoTools && (
+  // Sample-data panel: admins only, and only when the project is empty or already has sample
+  // data, so it doesn't clutter real projects.
+  const hasSample = Boolean(report && report.sampleIssueCount > 0);
+  const showSampleTools = report && report.demoTools && (report.areas.length === 0 || hasSample);
+  const demoTools = showSampleTools && (
     <DemoTools
+      hasSample={hasSample}
       onReport={(data) => {
         setReport(data);
         setSelectedId((data.areas[0] && data.areas[0].id) || null);
@@ -465,6 +479,7 @@ function App() {
                         <span className="person__name">
                           {person.displayName}
                           {isExpert && <span className="pill pill--expert">Expert</span>}
+                          {person.accountId.startsWith('sample:') && <span className="pill pill--dev">Sample</span>}
                           {isAway && <span className="pill pill--away">Away</span>}
                         </span>
                         <span className="person__share">{percent(person.share)}</span>

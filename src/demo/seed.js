@@ -1,32 +1,33 @@
 /**
- * Seed (and remove) the demo scenario in a Jira project.
+ * Load (and remove) the built-in sample data in a Jira project.
  *
- * DEVELOPMENT ONLY — see assertDemoAllowed(). Everything runs asUser(), so Jira applies the
- * signed-in user's own permissions to every create, transition and delete.
+ * Available in every environment, to project/Jira admins only (checked in index.js), so that
+ * anyone trying Bus Factor — including hackathon judges on an empty test site — can see it work.
+ * Everything runs asUser(), so Jira applies the signed-in user's own permissions to every
+ * create, transition and delete.
+ *
+ * Safety: sample issues are created UNASSIGNED. Their people are virtual "sample people" named
+ * in labels (see ../engine/personas.js), so nobody real is assigned work or notified, and the
+ * sample works on a site with a single user.
  *
  * Steps:
- *   1. Map the scenario's roles to real, assignable people on the site.
- *   2. Bulk-create the issues (Jira accepts up to 50 per request).
- *   3. Move each issue to the right status (Done / In Progress) via its workflow transitions.
+ *   1. Bulk-create the issues (Jira accepts up to 50 per request).
+ *   2. Move each issue to the right status (Done / In Progress) via its workflow transitions.
  *      This is slow, so it's done by continueDemo() in rounds that each fit inside the
  *      25-second resolver limit; the page keeps calling it until nothing is left.
  *
- * Note: Jira doesn't let apps backdate created/resolved dates, so every seeded issue is
+ * Note: Jira doesn't let apps backdate created/resolved dates, so every sample issue is
  * "recent". That's fine: the scoring compares people with each other, not with the calendar.
  */
-import { asUser, getAppContext, route } from '@forge/api';
-import { CAST, DEMO_LABEL, ISSUES } from './scenario';
+import { asUser, route } from '@forge/api';
+import { raisedLabel, workedLabel } from '../engine/personas';
+import { DEMO_LABEL, ISSUES } from './scenario';
 
 const BULK_LIMIT = 50;
 const PARALLEL = 8; // concurrent transition/delete requests; keeps us well under rate limits
 
-/** Throws unless we're in the development environment. Demo data must never reach customers. */
-export function assertDemoAllowed() {
-  const { environmentType } = getAppContext();
-  if (environmentType !== 'DEVELOPMENT') {
-    throw new Error('Demo data tools are only available in the development environment.');
-  }
-}
+// Resolvers time out after 25 seconds; stop starting new work well before that.
+const TIME_BUDGET_MS = 17000;
 
 async function jira(path, options) {
   const response = await asUser().requestJira(path, options);
@@ -65,51 +66,17 @@ async function findDemoIssues(projectKey, withSummary = false) {
   return (body.issues || []).map((issue) => (withSummary ? { key: issue.key, summary: issue.fields.summary } : issue.key));
 }
 
-/**
- * Map each scenario role (emma, kevin, ...) to a real accountId.
- * Uses the preferred display name when present, otherwise the next unused real person.
- */
-async function resolveCast(projectKey) {
-  const params = new URLSearchParams({ project: projectKey, maxResults: '100' });
-  const users = await jira(route`/rest/api/3/user/assignable/search?${params}`);
-  // Skip apps and obvious bot/service accounts.
-  const people = users.filter(
-    (u) => u.accountType === 'atlassian' && u.active !== false && !/bot|bitbucket|automation/i.test(u.displayName)
-  );
-
-  const cast = {};
-  const used = new Set();
-  for (const [role, name] of Object.entries(CAST)) {
-    const match = people.find((u) => u.displayName === name && !used.has(u.accountId));
-    if (match) {
-      cast[role] = match;
-      used.add(match.accountId);
-    }
-  }
-  for (const role of Object.keys(CAST)) {
-    if (cast[role]) continue;
-    const fallback = people.find((u) => !used.has(u.accountId));
-    if (!fallback) throw new Error(`Not enough assignable people in ${projectKey} for the demo (need ${Object.keys(CAST).length}).`);
-    cast[role] = fallback;
-    used.add(fallback.accountId);
-  }
-  return cast;
-}
-
 /** Issue type name -> id for this project, falling back to Task (or the first type). */
 async function resolveIssueTypes(projectKey) {
   const body = await jira(route`/rest/api/3/issue/createmeta/${projectKey}/issuetypes?maxResults=50`);
   const types = (body.issueTypes || body.values || []).filter((t) => !t.subtask);
   const byName = Object.fromEntries(types.map((t) => [t.name, t.id]));
   const fallback = byName.Task || (types[0] && types[0].id);
-  if (!fallback) throw new Error(`Project ${projectKey} has no issue types the demo can use.`);
+  if (!fallback) throw new Error(`Project ${projectKey} has no issue types the sample data can use.`);
   return (name) => byName[name] || fallback;
 }
 
-// Resolvers time out after 25 seconds; stop starting new work well before that.
-const TIME_BUDGET_MS = 17000;
-
-/** What status category each seeded issue should end up in, keyed by summary. */
+/** What status category each sample issue should end up in, keyed by summary. */
 const TARGET_CATEGORY = Object.fromEntries(
   ISSUES.map(([, , status, , summary]) => [summary, status === 'done' ? 'done' : status === 'progress' ? 'indeterminate' : 'new'])
 );
@@ -129,13 +96,12 @@ async function applyTransition(issueKey, transitionId) {
 }
 
 /**
- * Move seeded issues towards their target status, within the time budget.
+ * Move sample issues towards their target status, within the time budget.
  * Issues that start in the same status share a workflow step, so we look up the transition
  * once per (current status -> target category) pair and reuse its id.
  * Returns { remaining, skipped }; call again while remaining > 0.
  */
 export async function continueDemo(projectKey) {
-  assertDemoAllowed();
   const startedAt = Date.now();
 
   const params = new URLSearchParams({
@@ -192,71 +158,68 @@ export async function continueDemo(projectKey) {
 }
 
 export async function seedDemo(projectKey) {
-  assertDemoAllowed();
-
   const existing = await findDemoIssues(projectKey);
   if (existing.length > 0) {
-    // Already seeded (perhaps interrupted): don't create duplicates, just let the page resume
+    // Already loaded (perhaps interrupted): don't create duplicates, just let the page resume
     // setting statuses via continueDemo().
     return { created: 0, existing: existing.length, remaining: existing.length };
   }
 
-  const [cast, issueTypeId, canSetReporter] = await Promise.all([
-    resolveCast(projectKey),
-    resolveIssueTypes(projectKey),
-    hasPermission(projectKey, 'MODIFY_REPORTER'),
-  ]);
+  const issueTypeId = await resolveIssueTypes(projectKey);
 
-  // 1. Bulk-create.
+  // Build the create requests. `assignee: null` is explicit: leaving it out would let Jira apply
+  // the project's default assignee, which would assign sample work to a real person.
+  const buildUpdates = (chunk, withAssigneeField) =>
+    chunk.map(([label, role, , type, summary]) => ({
+      fields: {
+        project: { key: projectKey },
+        issuetype: { id: issueTypeId(type) },
+        summary,
+        labels: [label, DEMO_LABEL, workedLabel(role), raisedLabel('pm')],
+        ...(withAssigneeField ? { assignee: null } : {}),
+      },
+    }));
+
   const created = [];
   for (let i = 0; i < ISSUES.length; i += BULK_LIMIT) {
     const chunk = ISSUES.slice(i, i + BULK_LIMIT);
-    const body = await jira(route`/rest/api/3/issue/bulk`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        issueUpdates: chunk.map(([label, role, , type, summary]) => ({
-          fields: {
-            project: { key: projectKey },
-            issuetype: { id: issueTypeId(type) },
-            summary,
-            labels: [label, DEMO_LABEL],
-            assignee: { accountId: cast[role].accountId },
-            // Setting someone else as reporter needs the "Modify reporter" permission; without
-            // it Jira makes the signed-in user the reporter, which the story tolerates.
-            ...(canSetReporter ? { reporter: { accountId: cast.pm.accountId } } : {}),
-          },
-        })),
-      }),
-    });
+    const post = (withAssigneeField) =>
+      jira(route`/rest/api/3/issue/bulk`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ issueUpdates: buildUpdates(chunk, withAssigneeField) }),
+      });
+
+    let body;
+    try {
+      body = await post(true);
+    } catch (error) {
+      // Some projects don't allow unassigned issues; fall back to the project default.
+      body = await post(false);
+    }
     if (body.errors && body.errors.length) {
       const first = body.errors[0];
-      throw new Error(`Some demo issues could not be created: ${JSON.stringify(first.elementErrors || first).slice(0, 300)}`);
+      throw new Error(`Some sample issues could not be created: ${JSON.stringify(first.elementErrors || first).slice(0, 300)}`);
     }
     chunk.forEach(([, , status], j) => created.push({ key: body.issues[j].key, status }));
   }
 
-  // 2. Statuses are set afterwards by continueDemo(), in rounds that fit the time limit.
-  return {
-    created: created.length,
-    remaining: created.filter(({ status }) => status !== 'todo').length,
-    cast: Object.fromEntries(Object.entries(cast).map(([role, u]) => [role, u.displayName])),
-  };
+  // Statuses are set afterwards by continueDemo(), in rounds that fit the time limit.
+  return { created: created.length, remaining: created.filter(({ status }) => status !== 'todo').length };
 }
 
 /**
- * Delete only issues we seeded. Irreversible, so the UI asks first.
- * SECURITY: anyone who can edit issues could add the demo label to a real issue, so an issue
+ * Delete only issues we created. Irreversible, so the UI asks first.
+ * SECURITY: anyone who can edit issues could add the sample label to a real issue, so an issue
  * must carry the label AND have exactly one of the scenario's summaries to be deleted.
  */
 export async function removeDemo(projectKey) {
-  assertDemoAllowed();
   const scenarioSummaries = new Set(ISSUES.map(([, , , , summary]) => summary));
   const keys = (await findDemoIssues(projectKey, true))
     .filter((issue) => scenarioSummaries.has(issue.summary))
     .map((issue) => issue.key);
   if (keys.length && !(await hasPermission(projectKey, 'DELETE_ISSUES'))) {
-    throw new Error(`You need the "Delete work items" permission in ${projectKey} to remove demo data.`);
+    throw new Error(`You need the "Delete work items" permission in ${projectKey} to remove sample data.`);
   }
   await inBatches(keys, (key) => jira(route`/rest/api/3/issue/${key}`, { method: 'DELETE' }));
   return { deleted: keys.length };

@@ -2,20 +2,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildReport } from '../src/engine/scoring.js';
-import { CAST, DEMO_LABEL, ISSUES } from '../src/demo/scenario.js';
+import { DEMO_LABEL, ISSUES } from '../src/demo/scenario.js';
+import { raisedLabel, workedLabel } from '../src/engine/personas.js';
 
 const NOW = Date.parse('2026-12-01T00:00:00Z');
-const person = (role) => ({ accountId: role, displayName: CAST[role], accountType: 'atlassian' });
 const CATEGORY = { done: 'done', progress: 'indeterminate', todo: 'new' };
+// The real person who clicked "Load sample data" (Jira makes them the reporter).
+const admin = { accountId: 'admin-1', displayName: 'Site Admin', accountType: 'atlassian' };
 
-// Build issues shaped like Jira search results, the way they'll look after seeding.
+// Build issues shaped like Jira search results, the way they look after loading sample data:
+// unassigned, reported by the admin, with the sample people named in labels.
 const issues = ISSUES.map(([label, role, status], i) => ({
   key: `TD-${i + 1}`,
   fields: {
-    labels: [label, DEMO_LABEL],
+    labels: [label, DEMO_LABEL, workedLabel(role), raisedLabel('pm')],
     components: [],
-    assignee: person(role),
-    reporter: person('pm'),
+    assignee: null,
+    reporter: admin,
     status: { statusCategory: { key: CATEGORY[status] } },
     resolutiondate: status === 'done' ? new Date(NOW).toISOString() : null,
     created: new Date(NOW).toISOString(),
@@ -45,8 +48,15 @@ test('demo scenario produces the intended risk levels', () => {
   assert.deepEqual(report.people[0].areas.map((a) => a.name).sort(), ['Payments', 'Refunds']);
 });
 
+test('sample people come from labels; the real admin who loaded the data is ignored', () => {
+  const report = buildReport(issues, { now: NOW });
+  const everyone = report.areas.flatMap((a) => a.contributors.map((p) => p.accountId));
+  assert.ok(everyone.every((id) => id.startsWith('sample:')));
+  assert.equal(report.sampleIssueCount, ISSUES.length);
+});
+
 test('marking Emma away exposes Payments and Refunds, with Max as the refunds backup', () => {
-  const report = buildReport(issues, { now: NOW, awayAccountIds: ['emma'] });
+  const report = buildReport(issues, { now: NOW, awayAccountIds: ['sample:emma'] });
   const refunds = report.areas.find((a) => a.key === 'refunds');
   assert.equal(refunds.exposedNow, true);
   assert.equal(refunds.backup.displayName, 'Max Taylor');

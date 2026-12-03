@@ -13,6 +13,7 @@
  * All inputs come from the LLM, so each one is validated before use.
  */
 import { asUser, route } from '@forge/api';
+import { isSampleAccount } from './engine/personas';
 import { findArea } from './engine/scoring';
 import { confluencePagesFor } from './graph';
 import { adfToText, parseTaskList, summariseText, textToAdf } from './jira/adf';
@@ -93,7 +94,9 @@ export async function getHandoverContext(payload) {
     // the graph is unavailable; an empty list means nothing they've written was found.
     expertsConfluencePages: docs.available ? docs.pages.slice(0, 10).map((p) => p.title) : undefined,
     documentationNote: !docs.available
-      ? 'Documentation footprint unavailable (Teamwork Graph not reachable).'
+      ? docs.reason === 'sample-person'
+        ? 'This expert is a sample person from the built-in sample data, so there is no documentation to look up.'
+        : 'Documentation footprint unavailable (Teamwork Graph not reachable).'
       : docs.pages.length === 0
         ? `No Confluence pages by this expert were found${docs.more ? ` in their ${docs.itemsScanned} most recent work items` : ''}: their knowledge appears to be undocumented.`
         : `Found ${docs.pages.length}${docs.more ? '+' : ''} Confluence pages this expert worked on.`,
@@ -130,6 +133,12 @@ export async function createHandoverPlan(payload) {
   const requestedName = payload && typeof payload.assigneeName === 'string' ? payload.assigneeName.trim() : '';
   let assigneeId = area.backup ? area.backup.accountId : null;
   let assigneeName = area.backup ? area.backup.displayName : null;
+  // Sample people (built-in sample data) aren't real accounts and can't be assigned work.
+  let sampleNote = null;
+  if (isSampleAccount(assigneeId)) {
+    sampleNote = `${assigneeName} is a sample person, so the tasks were left unassigned.`;
+    assigneeId = null;
+  }
   if (requestedName) {
     const match = await findAssignableUser(projectKey, requestedName);
     if (match.error) return { error: match.error, candidates: match.candidates };
@@ -157,7 +166,7 @@ export async function createHandoverPlan(payload) {
         description: textToAdf(writeup),
         labels,
         ...(components ? { components } : {}),
-        ...(expert ? { assignee: { accountId: expert.accountId } } : {}),
+        ...(expert && !isSampleAccount(expert.accountId) ? { assignee: { accountId: expert.accountId } } : {}),
       },
     }),
   });
@@ -207,7 +216,7 @@ export async function createHandoverPlan(payload) {
       ? assigneeName
       : unassignedNotAllowed
         ? "the project's default assignee (this project doesn't allow unassigned work)"
-        : 'nobody yet (no backup chosen; ask a lead to assign)',
+        : sampleNote || 'nobody yet (no backup chosen; ask a lead to assign)',
     link: `/browse/${epic.key}`,
   };
 }

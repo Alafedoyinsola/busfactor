@@ -9,7 +9,7 @@
  *   nightlyScan    -> scheduled trigger that refreshes every project's report once a day
  */
 import Resolver from '@forge/resolver';
-import { asApp, asUser, getAppContext } from '@forge/api';
+import { asApp, asUser } from '@forge/api';
 import { continueDemo, removeDemo, seedDemo } from './demo/seed';
 import { confluencePagesFor } from './graph';
 import { isValidProjectKey, listProjectKeys, userCanManageProject, userHasProjectPermission } from './jira/issues';
@@ -67,19 +67,19 @@ resolver.define('getReport', async ({ payload, context }) => {
   }
 
   const canManage = await userCanManageProject(projectKey);
-  // Demo-data tools are shown only to project admins, and only in the development environment.
-  const demoTools = canManage && getAppContext().environmentType === 'DEVELOPMENT';
+  // Sample-data tools (load/remove) are offered to project or Jira admins only.
+  const demoTools = canManage;
   return { ...applyAwayList(report, await getAwayList(projectKey)), canManage, demoTools };
 });
 
 /**
- * seedDemo / removeDemo: development-only helpers that load or delete the "Tally" demo story.
- * The environment check lives inside seed.js; here we add the project-admin check.
+ * seedDemo / continueDemo / removeDemo: load or delete the built-in "Tally" sample data.
+ * Restricted to project or Jira admins; Jira additionally enforces create/delete permissions.
  */
 async function runDemoTool(context, tool) {
   const projectKey = projectKeyFromContext(context);
   if (!(await userCanManageProject(projectKey))) {
-    throw new Error('Only project or Jira administrators can change demo data.');
+    throw new Error('Only project or Jira administrators can load or remove sample data.');
   }
   const result = await tool(projectKey);
   // While statuses are still being set, skip the (slow) recompute; the page calls again.

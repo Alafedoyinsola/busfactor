@@ -19,6 +19,8 @@
  *    most of the know-how with them.
  */
 
+import { SAMPLE_LABEL, samplePeopleFromLabels } from './personas.js';
+
 // How much each kind of contribution is worth. Tuned so that "did the work" dominates
 // "talked about the work", which dominates "asked for the work".
 export const WEIGHTS = {
@@ -124,20 +126,25 @@ export function contributionsForIssue(issue, now = Date.now()) {
   const contributions = [];
   const isDone = fields.status && fields.status.statusCategory && fields.status.statusCategory.key === 'done';
 
+  // Sample data names its (virtual) people in labels instead of real Jira users.
+  const sample = samplePeopleFromLabels(fields.labels);
+  const assignee = sample.assignee || fields.assignee;
+  const reporter = sample.reporter || fields.reporter;
+
   // Assignee: the person who did (or is doing) the work.
-  if (fields.assignee && fields.assignee.accountId) {
+  if (assignee && assignee.accountId) {
     const when = fields.resolutiondate || fields.updated;
     contributions.push({
-      user: fields.assignee,
+      user: assignee,
       points: (isDone ? WEIGHTS.resolvedAssignee : WEIGHTS.openAssignee) * recencyFactor(when, now),
       kind: isDone ? 'resolved' : 'assigned',
     });
   }
 
   // Reporter: knows the problem space, less so the solution.
-  if (fields.reporter && fields.reporter.accountId) {
+  if (reporter && reporter.accountId) {
     contributions.push({
-      user: fields.reporter,
+      user: reporter,
       points: WEIGHTS.reporter * recencyFactor(fields.created, now),
       kind: 'reported',
     });
@@ -314,6 +321,8 @@ export function buildReport(allIssues, { awayAccountIds = [], now: realNow = Dat
     // The date the analysis is measured from (latest activity in the project).
     activityUntil: new Date(now).toISOString(),
     issueCount: issues.length,
+    // How many analysed issues are built-in sample data (lets the page offer "Remove sample data").
+    sampleIssueCount: issues.filter((i) => ((i.fields && i.fields.labels) || []).includes(SAMPLE_LABEL)).length,
     areaCount: result.length,
     summary: summarise(result),
     areas: result,

@@ -61,22 +61,28 @@ For the selected area's expert, the page shows Confluence pages they've worked o
 `atlassianUserWorkQuery` (no Cypher registration). The handover interview uses the same data.
 
 - Scopes: `read:graph:user:atlassian`, `read:graph:page:confluence`, `read:graph:issue:jira`.
-- **The app must also be installed in Confluence**, or every graph call fails with
+- **The app must also be connected to Confluence**, or every graph call fails with
   "User is not permitted to query this organization":
   `forge install -p Confluence -s <site> -e development`
-- Allow **~5 minutes** after installing before graph calls succeed.
 - Calls always run `asUser()`; it reads up to 100 recent work items per person, and any graph error
   hides the section (an error is never shown as "no documentation").
-- A formal `app.compatibility` block (Jira required, Confluence optional) left the Confluence
-  connection inactive in testing, possibly just slow propagation. Revisit before a Marketplace listing;
-  multi-product apps can only be listed as paid apps.
+- The manifest declares `app.compatibility` (Jira required, Confluence optional): one installation,
+  so one Rovo agent. Graph access needed **~10 minutes** to start working after connecting
+  Confluence, and again after deploys. Multi-product apps can only be listed on Marketplace as paid apps.
 
-## Demo data (development only)
+## Sample data (any environment, admins only)
 
-On the Bus Factor tab, project/Jira admins see **Load demo story**: 51 issues telling the "Tally"
-payments-team story (4 critical, 2 high, 2 medium, 1 healthy area). Use a fresh team-managed
-project where you're admin so reporters can be set and **Remove demo data** can delete. Seeded
-issues carry the `bf-demo-seed` label, which the scoring ignores.
+When a project has no knowledge areas, project/Jira admins see **Load sample data**: 51 issues
+telling the "Tally" payments-team story (4 critical, 2 high, 2 medium, 1 healthy area).
+
+- Issues are created **unassigned**: nobody real is assigned work or notified, and it works on a
+  site with a single user. Their people are virtual **sample people** named in labels
+  (`bf-demo-as-<role>` worked on it, `bf-demo-by-<role>` raised it); see `src/engine/personas.js`.
+- Sample people show a "Sample" pill, have no Teamwork Graph lookup, and handover tasks for them
+  are left unassigned.
+- **Remove sample data** (two clicks) deletes only issues with the `bf-demo-seed` label *and* an
+  exact sample summary. It needs the "Delete work items" permission.
+- Team-managed projects: add the Bus Factor tab via the project's **+** menu → Apps.
 
 ## Develop
 

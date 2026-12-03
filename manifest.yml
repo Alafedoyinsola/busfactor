@@ -133,7 +133,11 @@ app:
     memoryMB: 256
     architecture: arm64
   id: ari:cloud:ecosystem::app/dac1fc70-f6f3-4a4f-8f65-eb78b3dd7f7e
-  # NOTE (Dec 2026): Teamwork Graph returns Confluence pages only when the app is also
-  # installed in Confluence (`forge install -p Confluence`). A formal `compatibility:` block
-  # (jira required, confluence optional) left the Confluence connection inactive on our demo
-  # site, so it's omitted for now. Revisit before a Marketplace listing.
+  # Jira is where Bus Factor lives. Confluence is optional: connecting it lets Teamwork Graph
+  # return an expert's Confluence pages ("Written down?"). One installation, so one Rovo agent.
+  # Graph access can take 10+ minutes to start working after installing or deploying.
+  compatibility:
+    jira:
+      required: true
+    confluence:
+      required: false

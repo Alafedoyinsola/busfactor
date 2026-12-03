@@ -15,6 +15,7 @@
  */
 import { asUser } from '@forge/api';
 import { extractConfluencePages } from './engine/graph';
+import { isSampleAccount } from './engine/personas';
 
 // Operation names must follow `<company>_<operation>` or the Teamwork Graph API rejects them.
 const EXPERT_WORK_QUERY = `
@@ -48,6 +49,8 @@ export async function confluencePagesFor(accountId) {
   if (typeof accountId !== 'string' || !ACCOUNT_ID_PATTERN.test(accountId)) {
     return { available: false, reason: 'invalid-account' };
   }
+  // Sample people (built-in sample data) aren't real accounts, so there's nothing to look up.
+  if (isSampleAccount(accountId)) return { available: false, reason: 'sample-person' };
   try {
     // The work query mixes Jira issues and Confluence pages, 25 per page, most recent first.
     // A busy engineer's first pages can be all Jira, so we read up to MAX_PAGES pages before

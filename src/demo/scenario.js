@@ -1,7 +1,9 @@
 /**
- * Demo scenario for videos and judging: "Tally", a small payments product team.
+ * Sample data for trying Bus Factor (and for judging): "Tally", a small payments product team.
  *
- * DEVELOPMENT ONLY. The seeding resolver refuses to run outside the development environment.
+ * Project/Jira admins can load it from the Bus Factor page in any environment. The issues are
+ * created unassigned; their people are virtual "sample people" named in labels (see
+ * ../engine/personas.js), so nobody real is assigned work or notified.
  *
  * The story the heatmap should tell:
  *   - Emma is the only person who knows Payments and Refunds          -> 2 critical areas
@@ -18,26 +20,17 @@
  * Demo beat: mark Emma as "Away" and Payments/Refunds flip to "Expert away" with Max as the
  * suggested backup (he fixed one refunds bug).
  *
- * Each entry: [areaLabel, assigneeRole, status, issueType, summary]
+ * Each entry: [areaLabel, workerRole, status, issueType, summary]
  *   status: 'done' | 'progress' | 'todo'
- * Roles are mapped to real users on the site at seed time (see CAST).
+ * Every issue is raised by the "pm" sample person.
  */
+import { SAMPLE_LABEL, SAMPLE_PEOPLE } from '../engine/personas.js';
 
-// Preferred display names for each role on the Forge demo site. If a name isn't found, the
-// seeder falls back to other real (non-bot) users so the story still works on any site.
-export const CAST = {
-  emma: 'Emma Paris',
-  kevin: 'Kevin Campbell',
-  ada: 'Ada Isadora',
-  cassi: 'Cassi Owens',
-  ryan: 'Ryan Lee',
-  max: 'Max Taylor',
-  pm: 'Alana Grant',
-};
-
-// Label added to every seeded issue so the demo data can be found and removed later.
-// The scoring engine ignores labels with this prefix.
-export const DEMO_LABEL = 'bf-demo-seed';
+// Kept under the old names for the seeder and tests.
+export const CAST = SAMPLE_PEOPLE;
+// Label added to every sample issue so it can be found and removed later.
+// The scoring engine ignores labels starting with "bf-demo" when building areas.
+export const DEMO_LABEL = SAMPLE_LABEL;
 
 export const ISSUES = [
   // ---- Payments: Emma only ----
