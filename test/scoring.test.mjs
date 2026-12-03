@@ -5,6 +5,7 @@ import {
   areasForIssue,
   buildReport,
   busFactorFromPoints,
+  looksLikeBot,
   prettyLabel,
   recencyFactor,
   HALF_LIFE_DAYS,
@@ -106,6 +107,17 @@ test('marking the only expert as away makes the area exposed and critical', () =
   assert.equal(area.risk, 'critical');
   assert.deepEqual(area.awayExperts, ['b2']);
   assert.equal(area.backup.displayName, 'Carol Ito');
+});
+
+test('bot-like accounts are ignored even when they are regular accounts', () => {
+  assert.equal(looksLikeBot('field-demo-bot'), true);
+  assert.equal(looksLikeBot('provision-fy26-5-bot'), true);
+  assert.equal(looksLikeBot('Jira Automation'), true);
+  assert.equal(looksLikeBot('Ada Abbott'), false);
+  assert.equal(looksLikeBot('Robot Smith'), false);
+  const botLike = { accountId: 'b0t', displayName: 'field-demo-bot', accountType: 'atlassian' };
+  const issues = [1, 2, 3].map((n) => issue(`B-${n}`, { components: ['Core'], assignee: alice, reporter: botLike }));
+  assert.ok(!buildReport(issues, { now: NOW }).areas[0].contributors.some((p) => p.accountId === 'b0t'));
 });
 
 test('people who only reported issues are never suggested as backup', () => {

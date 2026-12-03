@@ -488,7 +488,8 @@ function App() {
                         <span className="bar__fill" style={{ width: percent(person.share) }} />
                       </div>
                       <div className="muted small">
-                        {person.resolved} resolved · {person.commented} comments · {person.reported} reported
+                        {person.resolved} resolved · {person.assigned} open · {person.commented} comments ·{' '}
+                        {person.reported} reported
                       </div>
                       {isExpert && person.evidence.length > 0 && (
                         <div className="evidence">

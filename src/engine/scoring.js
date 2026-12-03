@@ -166,8 +166,18 @@ export function contributionsForIssue(issue, now = Date.now()) {
     });
   }
 
-  // Ignore bots/app users: they don't hold knowledge that walks out the door.
-  return contributions.filter((c) => c.user.accountType !== 'app' && c.points > 0);
+  // Ignore bots/app users: they don't hold knowledge that walks out the door. Some service
+  // accounts are ordinary "atlassian" accounts, so also skip obvious bot names.
+  return contributions.filter((c) => c.user.accountType !== 'app' && !looksLikeBot(c.user.displayName) && c.points > 0);
+}
+
+/**
+ * Heuristic for service accounts that look like people ("field-demo-bot", "Jira Automation").
+ * Matches "bot" as a separate word or dash/underscore-separated part, so "Abbott" is not a bot.
+ */
+export function looksLikeBot(displayName) {
+  if (!displayName) return false;
+  return /(^|[\s_-])bot($|[\s_-])/i.test(displayName) || /\bautomation\b/i.test(displayName);
 }
 
 /**
