@@ -6,7 +6,7 @@
   "license": "MIT",
   "private": true,
   "scripts": {
-    "test": "node --no-warnings --test test/scoring.test.mjs test/scenario.test.mjs test/handover.test.mjs test/graph.test.mjs",
+    "test": "node --no-warnings --test test/scoring.test.mjs test/scenario.test.mjs test/handover.test.mjs test/graph.test.mjs test/privacy.test.mjs",
     "build:ui": "npm --prefix static/heatmap run build",
     "lint": "forge lint"
   },

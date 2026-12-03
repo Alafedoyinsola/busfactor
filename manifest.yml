@@ -107,6 +107,10 @@ modules:
     - key: busfactor-nightly-scan
       function: nightly-scan
       interval: day
+    # User privacy: erase data for closed Atlassian accounts (personal data reporting API).
+    - key: busfactor-privacy
+      function: privacy-sweep
+      interval: week
 
   function:
     - key: resolver
@@ -120,6 +124,9 @@ modules:
     - key: nightly-scan
       handler: index.nightlyScan
       timeoutSeconds: 900
+    - key: privacy-sweep
+      handler: index.privacySweep
+      timeoutSeconds: 300
 
 resources:
   - key: main
@@ -133,6 +140,7 @@ permissions:
     - write:jira-work # create handover tasks; dev-only demo seeding (create, transition, delete)
     - read:jira-user # find assignable people (demo seeding, handover task assignees)
     - storage:app # cache reports and the "away" list in Forge storage
+    - report:personal-data # weekly check for closed accounts whose data we must erase
     # Teamwork Graph (read-only, optional enrichment): an expert's Confluence pages.
     - read:graph:user:atlassian # the query starts from a user
     - read:graph:page:confluence # Confluence pages they worked on

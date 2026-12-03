@@ -26,6 +26,8 @@ import {
 
 // Rovo actions for the handover workflow live in their own module.
 export { createHandoverPlan, getHandoverContext } from './handover';
+// Weekly user-privacy housekeeping (scheduled trigger).
+export { privacySweep } from './privacy';
 
 // Minimum time between forced refreshes of the same project's report.
 const REFRESH_COOLDOWN_MS = 30 * 1000;
