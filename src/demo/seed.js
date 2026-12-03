@@ -51,15 +51,18 @@ async function inBatches(items, worker) {
   return results;
 }
 
-/** Keys of issues previously created by the seeder in this project. */
-async function findDemoIssues(projectKey) {
+/**
+ * Issues previously created by the seeder in this project (by label).
+ * Returns keys, or { key, summary } objects when withSummary is true.
+ */
+async function findDemoIssues(projectKey, withSummary = false) {
   const params = new URLSearchParams({
     jql: `project = "${projectKey}" AND labels = "${DEMO_LABEL}"`,
     fields: 'summary',
     maxResults: '100',
   });
   const body = await jira(route`/rest/api/3/search/jql?${params}`);
-  return (body.issues || []).map((issue) => issue.key);
+  return (body.issues || []).map((issue) => (withSummary ? { key: issue.key, summary: issue.fields.summary } : issue.key));
 }
 
 /**
@@ -241,10 +244,17 @@ export async function seedDemo(projectKey) {
   };
 }
 
-/** Delete only issues carrying the demo label. Irreversible, so the UI asks first. */
+/**
+ * Delete only issues we seeded. Irreversible, so the UI asks first.
+ * SECURITY: anyone who can edit issues could add the demo label to a real issue, so an issue
+ * must carry the label AND have exactly one of the scenario's summaries to be deleted.
+ */
 export async function removeDemo(projectKey) {
   assertDemoAllowed();
-  const keys = await findDemoIssues(projectKey);
+  const scenarioSummaries = new Set(ISSUES.map(([, , , , summary]) => summary));
+  const keys = (await findDemoIssues(projectKey, true))
+    .filter((issue) => scenarioSummaries.has(issue.summary))
+    .map((issue) => issue.key);
   if (keys.length && !(await hasPermission(projectKey, 'DELETE_ISSUES'))) {
     throw new Error(`You need the "Delete work items" permission in ${projectKey} to remove demo data.`);
   }

@@ -37,8 +37,12 @@ export async function fetchProjectIssues(requester, projectKey) {
     // URLSearchParams handles all the escaping; `route` accepts it as the query string.
     // No date filter here: the scoring engine looks back 12 months from the project's most
     // recent activity (not from today), so quiet projects still get a meaningful report.
+    //
+    // SECURITY: `level IS EMPTY` excludes issues protected by an issue security level. Reports
+    // are cached and shown to everyone who can browse the project (and the nightly scan reads
+    // as the app), so restricted issues must never contribute names, labels or keys to them.
     const params = new URLSearchParams({
-      jql: `project = "${projectKey}" ORDER BY updated DESC`,
+      jql: `project = "${projectKey}" AND level IS EMPTY ORDER BY updated DESC`,
       fields: FIELDS.join(','),
       maxResults: String(PAGE_SIZE),
     });

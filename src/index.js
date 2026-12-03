@@ -27,6 +27,9 @@ import {
 // Rovo actions for the handover workflow live in their own module.
 export { createHandoverPlan, getHandoverContext } from './handover';
 
+// Minimum time between forced refreshes of the same project's report.
+const REFRESH_COOLDOWN_MS = 30 * 1000;
+
 // Atlassian account IDs are opaque strings like "712020:be57..." or "5b10a2844c20165700ede21g".
 const ACCOUNT_ID_PATTERN = /^[a-zA-Z0-9:_-]{1,128}$/;
 
@@ -56,7 +59,9 @@ resolver.define('getReport', async ({ payload, context }) => {
   }
 
   let report = await getCachedReport(projectKey);
-  if ((payload && payload.refresh) || isStale(report)) {
+  // A forced refresh re-reads up to 1,000 issues, so ignore repeats within a short cooldown.
+  const recentlyComputed = report && Date.now() - new Date(report.generatedAt).getTime() < REFRESH_COOLDOWN_MS;
+  if ((payload && payload.refresh && !recentlyComputed) || isStale(report)) {
     // Recompute as the user, so Jira's own permission checks apply to the data we read.
     report = await computeAndStoreReport(asUser(), projectKey);
   }

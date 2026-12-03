@@ -28,6 +28,19 @@ function percent(share) {
   return `${Math.round(share * 100)}%`;
 }
 
+/**
+ * Turn a Forge invoke error into something a person can read. Forge wraps resolver errors as
+ * "There was an error invoking the function - RequestId: … Error: <our message>"; we keep only
+ * our message, and translate timeouts.
+ */
+function friendlyError(error) {
+  const raw = (error && error.message) || String(error || '');
+  if (/timed out/i.test(raw)) return 'That took too long to finish. Please try again in a moment.';
+  const match = /Error:\s*(.+)$/s.exec(raw);
+  const message = (match ? match[1] : raw).trim();
+  return message || 'Something went wrong. Please try again.';
+}
+
 function firstName(name) {
   return (name || '').split(' ')[0];
 }
@@ -103,7 +116,7 @@ function DemoTools({ onReport, onError }) {
           : `Deleted ${result.deleted} demo issues.`
       );
     } catch (e) {
-      onError(e.message);
+      onError(friendlyError(e));
     } finally {
       setBusy(null);
       setConfirmRemove(false);
@@ -172,7 +185,8 @@ function ExpertDocs({ expert }) {
           <ul className="doc-list">
             {state.pages.slice(0, 5).map((page) => (
               <li key={page.url || page.title}>
-                {page.url ? (
+                {/* SECURITY: only follow https links (Confluence webUrl); anything else is shown as text. */}
+                {page.url && /^https:\/\//i.test(page.url) ? (
                   <button className="link" onClick={() => router.open(page.url).catch(() => {})}>
                     {page.title}
                   </button>
@@ -194,6 +208,8 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [selectedId, setSelectedId] = useState(null);
   const [rovoEnabled, setRovoEnabled] = useState(false);
+  // Rovo can take a few seconds to switch to our agent, so show progress on the buttons.
+  const [openingRovo, setOpeningRovo] = useState(false);
 
   const load = useCallback(async (refresh = false) => {
     setLoading(true);
@@ -203,7 +219,7 @@ function App() {
       setReport(data);
       setSelectedId((current) => current || (data.areas[0] && data.areas[0].id) || null);
     } catch (e) {
-      setError(e.message || 'Something went wrong while analysing this project.');
+      setError(friendlyError(e));
     } finally {
       setLoading(false);
     }
@@ -231,12 +247,16 @@ function App() {
       const data = await invoke('setAway', { accountId, away });
       if (data) setReport(data);
     } catch (e) {
-      setError(e.message);
+      setError(friendlyError(e));
     }
   }
 
   function askRovo(prompt) {
-    rovo.open({ ...AGENT, prompt }).catch((e) => setError(e.message));
+    setOpeningRovo(true);
+    rovo
+      .open({ ...AGENT, prompt })
+      .catch((e) => setError(friendlyError(e)))
+      .finally(() => setTimeout(() => setOpeningRovo(false), 4000));
   }
 
   function openIssue(key) {
@@ -315,8 +335,12 @@ function App() {
         </div>
         <div className="header__actions">
           {rovoEnabled && (
-            <button className="button" onClick={() => askRovo('Where is our knowledge most at risk in this project, and what should we do first?')}>
-              Ask Rovo
+            <button
+              className="button"
+              disabled={openingRovo}
+              onClick={() => askRovo('Where is our knowledge most at risk in this project, and what should we do first?')}
+            >
+              {openingRovo ? 'Opening Rovo…' : 'Ask Rovo'}
             </button>
           )}
           <button className="button button--primary" onClick={() => load(true)} disabled={loading}>
@@ -491,13 +515,14 @@ function App() {
             {rovoEnabled && selected.experts[0] && (
               <button
                 className="button button--primary full"
+                disabled={openingRovo}
                 onClick={() =>
                   askRovo(
                     `Help me plan a handover for "${selected.name}". ${selected.experts[0].displayName} is the main expert. Who should take over and what should we do first?`
                   )
                 }
               >
-                Plan a handover with Rovo
+                {openingRovo ? 'Opening Rovo… (it may take a few seconds)' : 'Plan a handover with Rovo'}
               </button>
             )}
           </aside>
