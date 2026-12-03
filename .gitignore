@@ -55,3 +55,6 @@ Thumbs.db
 .env
 .env.*
 .claude/settings.local.json
+
+# Demo video production files (large)
+video/
