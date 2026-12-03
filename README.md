@@ -6,6 +6,34 @@ Bus Factor reads a project's last 12 months of Jira activity, works out who real
 component, label or epic, and shows the result as a risk heatmap. A Rovo agent explains the risk and
 helps plan handovers.
 
+## For judges: install and try it (about 15 minutes)
+
+**Installation link:** see the Devpost submission (Developer Console sharing link for Jira + Confluence).
+
+1. **Install.** Open the installation link as an **organization admin** of your test site (the
+   Teamwork Graph permissions require org-admin consent). Install it on **Jira**, then open the link
+   again and install it on **Confluence** too. Confluence is optional and only powers the
+   "Written down?" panel.
+2. **Open the tab.** In any Jira software project, open **Bus Factor** from the project's tabs or the
+   **More** menu. In a *team-managed* project, add it first: **+** (next to the tabs) → **Apps** →
+   **Bus Factor** → **Add to navigation**.
+3. **Load sample data (empty sites).** As a project or Jira admin, click **Load sample data** in the
+   purple *Sample data* panel. It creates 51 unassigned sample issues for a fictional payments team
+   (no real people are assigned or notified) and takes about a minute. Use a test project. **Remove
+   sample data** deletes them again. On a project with real history, skip this step.
+4. **Explore the heatmap.** You'll see 4 critical, 2 high, 2 medium and 1 healthy area. Click
+   **Payments**: Emma holds 89% of the know-how. Click **Away** next to Emma to see Payments and Refunds
+   flip to *Expert away*; click **Back** to undo.
+5. **Plan a handover with Rovo.** Open Rovo chat, pick the **Bus Factor** agent, and try
+   *"Interview me to hand over Payments in project &lt;KEY&gt;"*. Answer a couple of questions (or say
+   "skip the interview" and give notes), confirm, and the agent creates a **Handover** epic with tasks.
+   Tasks for sample people are left unassigned by design.
+6. **Teamwork Graph ("Written down?").** Graph access can take **up to ~10 minutes** to start
+   working after installing. It shows the Confluence pages a *real* expert has worked on, so it
+   appears for projects with real people, not for sample people.
+7. **MCP tools.** The same three actions are exposed via `rovo:mcp` for custom agents in Rovo Studio.
+   Without page context, pass a project key such as `TP`.
+
 ## How the score works
 
 - Each issue belongs to its **components**, or else its **labels**, or else its **parent epic**.
