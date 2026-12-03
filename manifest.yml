@@ -23,6 +23,17 @@ modules:
         - get-handover-context
         - create-handover-plan
 
+  # The same three actions, exposed as MCP tools: custom agents in Rovo Studio (and, once a site
+  # admin enables external MCP, third-party MCP clients) can call them. Without page context
+  # the tools need a projectKey input; permissions are always the calling user's own.
+  rovo:mcp:
+    - key: busfactor-mcp
+      name: Bus Factor
+      tools:
+        - get-bus-factor-report
+        - get-handover-context
+        - create-handover-plan
+
   action:
     - key: get-bus-factor-report
       name: Get bus factor report
@@ -141,3 +152,11 @@ app:
       required: true
     confluence:
       required: false
+  # Discovery metadata for Rovo tools (required for rovo:mcp apps from 5 Jan 2027).
+  rovo:
+    tag: busfctr
+    description: Find knowledge silos in Jira and plan expert handovers before people leave
+    keywords:
+      - bus-factor
+      - knowledge-risk
+      - handover
